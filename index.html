@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grain Belt Map — Drink Local. Go Deep.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --paper:    #f5f0e8;
+  --ink:      #1e1a14;
+  --amber:    #c47c2a;
+  --amber-lt: #e8a84a;
+  --muted:    #7a6e5e;
+  --border:   #d4c9b4;
+  --brewery:  #c47c2a;
+  --historic: #1a6b3a;
+  --dive:     #8b2635;
+  --farm:     #5c4a1e;
+}
+
+html, body { height: 100%; overflow: hidden; background: var(--paper); font-family: 'IBM Plex Mono', monospace; }
+
+/* ── HEADER ── */
+.header {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 56px;
+  background: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  z-index: 1000;
+}
+.header-logo {
+  font-family: 'Zilla Slab', serif;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--amber);
+  letter-spacing: 0.02em;
+}
+.header-tagline {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.4);
+}
+.header-links { display: flex; gap: 20px; align-items: center; }
+.header-links a {
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.5);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+.header-links a:hover { color: var(--amber); }
+
+/* ── FILTERS ── */
+.filters {
+  position: fixed;
+  top: 56px; left: 0;
+  width: 220px;
+  height: calc(100% - 56px);
+  background: var(--paper);
+  border-right: 1px solid var(--border);
+  padding: 20px 16px;
+  z-index: 900;
+  overflow-y: auto;
+}
+.filter-section { margin-bottom: 24px; }
+.filter-label {
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 10px;
+  display: block;
+}
+.filter-count {
+  font-size: 11px;
+  color: var(--amber);
+  margin-bottom: 16px;
+  display: block;
+}
+.filter-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+.filter-item input { cursor: pointer; accent-color: var(--amber); }
+.filter-item label {
+  font-size: 11px;
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.type-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.dot-brewery { background: var(--brewery); }
+.dot-historic { background: var(--historic); }
+.dot-dive     { background: var(--dive); }
+.dot-farm     { background: var(--farm); }
+
+.worth-toggle {
+  width: 100%;
+  padding: 8px 12px;
+  background: var(--ink);
+  color: var(--amber);
+  border: none;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.2s;
+  margin-top: 4px;
+}
+.worth-toggle:hover { background: var(--amber); color: var(--ink); }
+.worth-toggle.active { background: var(--amber); color: var(--ink); }
+
+.state-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.state-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.state-item input { cursor: pointer; accent-color: var(--amber); }
+.state-item label { font-size: 11px; color: var(--ink); cursor: pointer; }
+
+.divider {
+  height: 1px;
+  background: var(--border);
+  margin: 16px 0;
+}
+
+/* ── MAP ── */
+#map {
+  position: fixed;
+  top: 56px;
+  left: 220px;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+}
+
+/* ── PANEL ── */
+.panel {
+  position: fixed;
+  top: 56px; right: 0;
+  width: 380px;
+  height: calc(100% - 56px);
+  background: var(--paper);
+  border-left: 1px solid var(--border);
+  transform: translateX(100%);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 800;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.panel.open { transform: translateX(0); }
+
+.panel-close {
+  position: sticky;
+  top: 0;
+  background: var(--ink);
+  color: rgba(255,255,255,0.6);
+  border: none;
+  padding: 10px 16px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  cursor: pointer;
+  text-align: left;
+  transition: color 0.2s;
+  width: 100%;
+  z-index: 1;
+}
+.panel-close:hover { color: var(--amber); }
+
+.panel-body { padding: 24px 20px; flex: 1; }
+
+.panel-type {
+  font-size: 9px;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.panel-type-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.panel-name {
+  font-family: 'Zilla Slab', serif;
+  font-size: 26px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.15;
+  margin-bottom: 4px;
+}
+.panel-location {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 20px;
+}
+
+.panel-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 20px; }
+.panel-badge {
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.badge-worth { border-color: var(--amber); color: var(--amber); }
+
+.panel-blurb {
+  font-family: 'Zilla Slab', serif;
+  font-style: italic;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--ink);
+  margin-bottom: 20px;
+  opacity: 0.9;
+}
+
+.panel-section-label {
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.panel-why {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--ink);
+  opacity: 0.75;
+  margin-bottom: 24px;
+  padding-left: 12px;
+  border-left: 2px solid var(--amber);
+}
+
+.panel-signature {
+  background: var(--ink);
+  color: var(--amber);
+  padding: 10px 14px;
+  margin-bottom: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.panel-signature .sig-label {
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.4);
+}
+.panel-signature .sig-name {
+  font-family: 'Zilla Slab', serif;
+  font-size: 14px;
+  color: var(--amber);
+}
+
+.panel-footer { display: flex; align-items: center; justify-content: space-between; }
+.panel-est { font-size: 10px; color: var(--muted); letter-spacing: 0.1em; }
+.panel-ig {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--amber);
+  text-decoration: none;
+  transition: opacity 0.2s;
+}
+.panel-ig:hover { opacity: 0.7; }
+
+/* ── CUSTOM MARKERS ── */
+.marker-pin {
+  width: 28px; height: 28px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  border: 2px solid rgba(0,0,0,0.2);
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.marker-pin:hover {
+  transform: rotate(-45deg) scale(1.15);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+.marker-pin.type-brewery { background: var(--brewery); }
+.marker-pin.type-historic { background: var(--historic); }
+.marker-pin.type-dive     { background: var(--dive); }
+.marker-pin.type-farm     { background: var(--farm); }
+
+/* Worth-the-drive star */
+.marker-wrap { position: relative; }
+.marker-star {
+  position: absolute;
+  top: -4px; right: -4px;
+  width: 12px; height: 12px;
+  background: var(--amber-lt);
+  border-radius: 50%;
+  border: 1px solid white;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 7px;
+  line-height: 1;
+  transform: rotate(45deg);
+  z-index: 2;
+}
+
+/* ── LEGEND ── */
+.legend {
+  position: fixed;
+  bottom: 20px;
+  left: 230px;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  padding: 10px 14px;
+  z-index: 500;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.legend-item { display: flex; align-items: center; gap: 5px; }
+.legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+.legend-label { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.legend-star {
+  width: 8px; height: 8px;
+  background: var(--amber-lt);
+  border-radius: 50%;
+  border: 1px solid var(--border);
+}
+
+/* ── MOBILE ── */
+@media (max-width: 640px) {
+  .filters { display: none; }
+  #map { left: 0; }
+  .panel { width: 100%; }
+  .legend { left: 10px; }
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+  <div>
+    <span class="header-logo">⬡ Grain Belt Map</span>
+    <span class="header-tagline" style="margin-left:14px;">Drink local. Go deep.</span>
+  </div>
+  <nav class="header-links">
+    <a href="about.html">About</a>
+    <a href="submit.html">Suggest a Spot</a>
+  </nav>
+</header>
+
+<!-- FILTERS -->
+<aside class="filters">
+  <span class="filter-label">Showing</span>
+  <span class="filter-count" id="count">15 locations</span>
+
+  <div class="filter-section">
+    <span class="filter-label">Type</span>
+    <div class="filter-item">
+      <input type="checkbox" id="f-brewery" checked>
+      <label for="f-brewery"><span class="type-dot dot-brewery"></span>Craft Brewery</label>
+    </div>
+    <div class="filter-item">
+      <input type="checkbox" id="f-historic" checked>
+      <label for="f-historic"><span class="type-dot dot-historic"></span>Historic Brewery</label>
+    </div>
+    <div class="filter-item">
+      <input type="checkbox" id="f-dive" checked>
+      <label for="f-dive"><span class="type-dot dot-dive"></span>Dive Bar</label>
+    </div>
+    <div class="filter-item">
+      <input type="checkbox" id="f-farm" checked>
+      <label for="f-farm"><span class="type-dot dot-farm"></span>Farm Brewery</label>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="filter-section">
+    <span class="filter-label">Worth the Drive Only</span>
+    <button class="worth-toggle" id="worthToggle">Show All</button>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="filter-section">
+    <span class="filter-label">State</span>
+    <div class="state-grid">
+      <div class="state-item"><input type="checkbox" id="s-IL" checked><label for="s-IL">IL</label></div>
+      <div class="state-item"><input type="checkbox" id="s-WI" checked><label for="s-WI">WI</label></div>
+      <div class="state-item"><input type="checkbox" id="s-MN" checked><label for="s-MN">MN</label></div>
+      <div class="state-item"><input type="checkbox" id="s-MI" checked><label for="s-MI">MI</label></div>
+      <div class="state-item"><input type="checkbox" id="s-OH" checked><label for="s-OH">OH</label></div>
+      <div class="state-item"><input type="checkbox" id="s-MO" checked><label for="s-MO">MO</label></div>
+      <div class="state-item"><input type="checkbox" id="s-IN" checked><label for="s-IN">IN</label></div>
+      <div class="state-item"><input type="checkbox" id="s-IA" checked><label for="s-IA">IA</label></div>
+      <div class="state-item"><input type="checkbox" id="s-NE" checked><label for="s-NE">NE</label></div>
+      <div class="state-item"><input type="checkbox" id="s-KS" checked><label for="s-KS">KS</label></div>
+    </div>
+  </div>
+</aside>
+
+<!-- MAP -->
+<div id="map"></div>
+
+<!-- SLIDE-IN PANEL -->
+<aside class="panel" id="panel">
+  <button class="panel-close" onclick="closePanel()">← Close</button>
+  <div class="panel-body" id="panel-body"></div>
+</aside>
+
+<!-- LEGEND -->
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:var(--brewery)"></div><span class="legend-label">Craft</span></div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--historic)"></div><span class="legend-label">Historic</span></div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--dive)"></div><span class="legend-label">Dive</span></div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--farm)"></div><span class="legend-label">Farm</span></div>
+  <div class="legend-item"><div class="legend-star"></div><span class="legend-label">Worth the Drive</span></div>
+</div>
+
+<script>
+// ── MAP INIT ──
+const map = L.map('map', {
+  center: [42.5, -88.5],
+  zoom: 6,
+  zoomControl: true
+});
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; OpenStreetMap contributors &copy; CartoDB',
+  maxZoom: 18
+}).addTo(map);
+
+// ── STATE ──
+let allData = [];
+let markers = [];
+let worthOnly = false;
+let activeTypes = new Set(['brewery','historic','dive','farm']);
+let activeStates = new Set(['IL','WI','MN','MI','OH','MO','IN','IA','NE','KS']);
+
+// ── COLOR MAP ──
+const typeColors = {
+  brewery: '#c47c2a',
+  historic: '#1a6b3a',
+  dive: '#8b2635',
+  farm: '#5c4a1e'
+};
+
+const typeLabels = {
+  brewery: '🍺 Craft Brewery',
+  historic: '🏛️ Historic Brewery',
+  dive: '🥃 Dive Bar',
+  farm: '🌾 Farm Brewery'
+};
+
+// ── CREATE MARKER ──
+function createMarker(loc) {
+  const color = typeColors[loc.type] || '#c47c2a';
+  const icon = L.divIcon({
+    className: '',
+    html: `<div class="marker-wrap">
+      <div class="marker-pin type-${loc.type}"></div>
+      ${loc.worthDrive ? '<div class="marker-star">★</div>' : ''}
+    </div>`,
+    iconSize: [28, 28],
+    iconAnchor: [14, 28]
+  });
+
+  const m = L.marker([loc.lat, loc.lng], { icon });
+  m.on('click', () => openPanel(loc));
+  m._locData = loc;
+  return m;
+}
+
+// ── OPEN PANEL ──
+function openPanel(loc) {
+  const color = typeColors[loc.type] || '#c47c2a';
+  const body = document.getElementById('panel-body');
+  body.innerHTML = `
+    <div class="panel-type">
+      <span class="panel-type-dot" style="background:${color}"></span>
+      ${typeLabels[loc.type] || loc.type}
+    </div>
+    <h2 class="panel-name">${loc.name}</h2>
+    <div class="panel-location">${loc.city}, ${loc.state}</div>
+    <div class="panel-badges">
+      <span class="panel-badge">Est. ${loc.est}</span>
+      ${loc.worthDrive ? '<span class="panel-badge badge-worth">★ Worth the Drive</span>' : ''}
+    </div>
+    <p class="panel-blurb">${loc.blurb}</p>
+    ${loc.whyItMatters ? `
+    <div class="panel-section-label">Why it matters</div>
+    <p class="panel-why">${loc.whyItMatters}</p>
+    ` : ''}
+    ${loc.signature ? `
+    <div class="panel-signature">
+      <span class="sig-label">Order this</span>
+      <span class="sig-name">${loc.signature}</span>
+    </div>
+    ` : ''}
+    <div class="panel-footer">
+      <span class="panel-est">Est. ${loc.est}</span>
+      ${loc.instagram ? `<a class="panel-ig" href="https://instagram.com/${loc.instagram}" target="_blank">@${loc.instagram} ↗</a>` : ''}
+    </div>
+  `;
+  document.getElementById('panel').classList.add('open');
+  map.panTo([loc.lat, loc.lng], { animate: true });
+}
+
+function closePanel() {
+  document.getElementById('panel').classList.remove('open');
+}
+
+// ── RENDER MARKERS ──
+function renderMarkers() {
+  markers.forEach(m => map.removeLayer(m));
+  markers = [];
+
+  const filtered = allData.filter(loc => {
+    if (!activeTypes.has(loc.type)) return false;
+    if (!activeStates.has(loc.state)) return false;
+    if (worthOnly && !loc.worthDrive) return false;
+    return true;
+  });
+
+  filtered.forEach(loc => {
+    const m = createMarker(loc);
+    m.addTo(map);
+    markers.push(m);
+  });
+
+  document.getElementById('count').textContent = `${filtered.length} location${filtered.length !== 1 ? 's' : ''}`;
+}
+
+// ── FILTER WIRING ──
+['brewery','historic','dive','farm'].forEach(type => {
+  document.getElementById(`f-${type}`).addEventListener('change', e => {
+    if (e.target.checked) activeTypes.add(type);
+    else activeTypes.delete(type);
+    renderMarkers();
+  });
+});
+
+['IL','WI','MN','MI','OH','MO','IN','IA','NE','KS'].forEach(state => {
+  document.getElementById(`s-${state}`).addEventListener('change', e => {
+    if (e.target.checked) activeStates.add(state);
+    else activeStates.delete(state);
+    renderMarkers();
+  });
+});
+
+document.getElementById('worthToggle').addEventListener('click', () => {
+  worthOnly = !worthOnly;
+  const btn = document.getElementById('worthToggle');
+  btn.textContent = worthOnly ? 'Worth the Drive ★' : 'Show All';
+  btn.classList.toggle('active', worthOnly);
+  renderMarkers();
+});
+
+// ── LOAD DATA ──
+fetch('breweries.json')
+  .then(r => r.json())
+  .then(data => {
+    allData = data;
+    renderMarkers();
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>About — Grain Belt Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --paper: #f5f0e8; --ink: #1e1a14; --amber: #c47c2a; --muted: #7a6e5e; --border: #d4c9b4;
+}
+body { background: var(--paper); color: var(--ink); font-family: 'IBM Plex Mono', monospace; min-height: 100vh; }
+.header {
+  height: 56px; background: var(--ink); display: flex; align-items: center;
+  justify-content: space-between; padding: 0 20px;
+}
+.header-logo { font-family: 'Zilla Slab', serif; font-size: 18px; font-weight: 600; color: var(--amber); text-decoration: none; }
+.header-links { display: flex; gap: 20px; }
+.header-links a { font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: rgba(255,255,255,0.5); text-decoration: none; }
+.header-links a:hover { color: var(--amber); }
+.content { max-width: 660px; margin: 0 auto; padding: 64px 24px 80px; }
+h1 { font-family: 'Zilla Slab', serif; font-size: 38px; font-weight: 600; margin-bottom: 8px; }
+.sub { font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); margin-bottom: 40px; }
+p { font-family: 'Zilla Slab', serif; font-style: italic; font-size: 17px; line-height: 1.75; color: var(--ink); opacity: 0.88; margin-bottom: 24px; }
+.rule { height: 1px; background: var(--border); margin: 36px 0; }
+.back { font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--amber); text-decoration: none; }
+.back:hover { opacity: 0.7; }
+</style>
+</head>
+<body>
+<header class="header">
+  <a class="header-logo" href="index.html">⬡ Grain Belt Map</a>
+  <nav class="header-links">
+    <a href="index.html">Map</a>
+    <a href="submit.html">Suggest a Spot</a>
+  </nav>
+</header>
+<div class="content">
+  <h1>About</h1>
+  <div class="sub">Drink local. Go deep.</div>
+
+  <p>There are a lot of ways to find a brewery. Yelp. Untappd. Google Maps. All of them will give you a list. None of them will tell you why the place matters.</p>
+
+  <p>Grain Belt Map is a curated guide to the breweries, taprooms, and bars that make the Midwest worth drinking in. Not every brewery — the ones with a story. The ones that changed something. The ones that are worth the drive even if you're not sure why.</p>
+
+  <p>The Midwest gets underestimated. It has since before anyone started talking about flyover country. What actually lives here — the beer culture, the small-town craft, the industrial-building-turned-taproom, the guy in Amherst, Wisconsin making stouts that beat everyone — doesn't usually make the national conversation.</p>
+
+  <p>This map is for people who know better.</p>
+
+  <div class="rule"></div>
+
+  <p>Every location on this map was chosen by hand. If something's here, there's a reason. If something isn't here yet, suggest it.</p>
+
+  <p>The map will keep growing.</p>
+
+  <div class="rule"></div>
+
+  <a class="back" href="index.html">← Back to the map</a>
+</div>
+</body>
+</html>
